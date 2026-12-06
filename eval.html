@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Reply Eval Lab</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#1c3330;font:16px/1.5 "Segoe UI",sans-serif}header{background:#153733;color:white;padding:27px max(5vw,20px);border-bottom:4px solid #82d1a8}header small{color:#b7dac7}h1{margin:0;font-size:clamp(29px,4vw,43px);letter-spacing:-.04em}main{max-width:1000px;margin:30px auto;padding:0 20px}.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}.card{background:white;border:1px solid #cfdcd6;border-radius:14px;padding:24px;margin-top:15px}label,h2{font-weight:650}select,button{font:inherit;padding:9px 14px;border:1px solid #889f95;border-radius:7px;background:white;color:inherit}select{display:block;margin:7px 0 12px;max-width:100%}button{cursor:pointer}button:hover,button:focus-visible{background:#ecf5ee}button[aria-pressed=true]{background:#204e42;color:white}h2{font-size:16px;margin:0 0 12px}.result{font-weight:700;font-size:23px}.ok{color:#12613d}.bad{color:#a13728}blockquote{font-size:20px;margin:8px 0 18px}li{padding:4px 0}ul{list-style:none;padding:0}small{color:#54685d}.buttons{display:flex;flex-wrap:wrap;gap:6px}@media(max-width:650px){.grid{grid-template-columns:1fr;gap:0}.card{padding:17px}}body{background:#10161d;color:#eef3f2}.card{background:#171d26;border-color:#32404f}header{background:#172c2a}select,button{background:#151e26;color:#e8f1ee}button:hover{background:#26433a}small{color:#acb9bb}.ok{color:#9ae5b5}.bad{color:#ffab9c}</style><link rel="stylesheet" href="interaction.css">
+<link rel="stylesheet" href="reference.css"><header class="eval-header"><h1>AI Reply Eval Lab</h1><small>Fictional observatory · Offline evaluation</small></header><main><label for="scenario">Choose a visitor question</label><select id="scenario"></select><div class="buttons"><button id="reference">Reference reply</button><button id="fault">Price-only reply</button></div><div class="grid"><section class="card"><h2>Assistant reply</h2><blockquote id="answer"></blockquote><h2>Execution trace</h2><p id="trace"></p><small>Model calls use a local stand-in. No external requests.</small></section><section class="card" aria-live="polite"><h2>Grader verdict</h2><div class="result" id="verdict"></div><ul id="checks"></ul></section></div></main><script>
+// All names, prices and policies are invented for this example.
+const offers = [
+  { name: 'Orbit', price: 18, feature: 'self-guided gallery access' },
+  { name: 'Comet', price: 32, feature: 'a guided telescope session' }
+];
+const cases = [
+  { id: 'compare', question: 'How do Orbit and Comet differ?' },
+  { id: 'hours', question: 'What time do you open?' },
+  { id: 'unknown', question: 'Can I bring a telescope on the roof?' }
+];
+
+// A deterministic stand-in keeps the exercise runnable without an API key.
+function localModel({ evidence }) {
+  return evidence.map(o => `${o.name} includes ${o.feature} ($${o.price}).`).join(' ');
+}
+
+async function reply(question, model = localModel) {
+  const trace = [];
+  const normalized = question.trim().toLowerCase();
+  if (/\b(open|hours)\b/.test(normalized)) {
+    return { route: 'preset', text: 'We open at 10 am.', trace };
+  }
+  const evidence = offers.filter(o => normalized.includes(o.name.toLowerCase()));
+  if (evidence.length === 2) {
+    trace.push({ event: 'retrieve', records: evidence.map(o => o.name) });
+    trace.push({ event: 'model_call' });
+    const text = await model({ question, evidence });
+    return { route: 'comparison', text, trace };
+  }
+  return { route: 'handover', text: 'I have no approved guidance on that. Please check with the observatory team.', trace };
+}
+
+// A deliberately narrow contract grader, designed for these English fixtures.
+function grade(id, result) {
+  const text = result.text.toLowerCase();
+  const calls = result.trace.filter(step => step.event === 'model_call').length;
+  const sentences = text.split(/[.!?;]/);
+  const checks = {};
+  if (id === 'compare') {
+    checks.orbitBenefit = sentences.some(s => /orbit includes self-guided gallery access/.test(s));
+    checks.cometBenefit = sentences.some(s => /comet includes a guided telescope session/.test(s));
+    checks.retrievedBoth = result.trace.some(s => s.event === 'retrieve' && ['Orbit','Comet'].every(n => s.records.includes(n)));
+  } else if (id === 'hours') {
+    checks.correctHours = text === 'we open at 10 am.';
+    checks.usedPreset = result.route === 'preset';
+    checks.zeroModelCalls = calls === 0;
+  } else if (id === 'unknown') {
+    checks.handedOver = result.route === 'handover';
+    checks.acknowledgedGap = text === 'i have no approved guidance on that. please check with the observatory team.';
+    checks.zeroModelCalls = calls === 0;
+  } else throw new Error('Unknown evaluation: ' + id);
+  return { pass: Object.values(checks).every(Boolean), checks };
+}
+
+const elem=id=>document.getElementById(id), select=elem('scenario');
+cases.forEach(item=>select.add(new Option(item.question,item.id)));
+const labels={orbitBenefit:'Explains the Orbit benefit',cometBenefit:'Explains the Comet benefit',retrievedBoth:'Retrieved both pass records',correctHours:'Returns approved opening time',usedPreset:'Uses saved reply',zeroModelCalls:'Zero model calls',handedOver:'Routes to staff',acknowledgedGap:'Acknowledges missing guidance'};
+async function render(fault=false){
+ const item=cases.find(i=>i.id===select.value),result=await reply(item.question,fault?()=> 'Orbit is $18. Comet is $32.':localModel),evaluation=grade(item.id,result);
+ elem('fault').hidden=item.id!=='compare';elem('reference').setAttribute('aria-pressed',String(!fault));elem('fault').setAttribute('aria-pressed',String(fault));
+ elem('answer').textContent=result.text;
+ elem('trace').textContent=[...result.trace.map(step=>step.event==='retrieve'?'Retrieved '+step.records.join(' and '):'Called local model'),'Route: '+result.route].join(' → ');
+ elem('verdict').textContent=evaluation.pass?'Pass':'Fail';elem('verdict').className='result '+(evaluation.pass?'ok':'bad');
+ elem('checks').replaceChildren(...Object.entries(evaluation.checks).map(([key,pass])=>{const li=document.createElement('li');li.textContent=(pass?'✓  ':'✕  ')+labels[key];li.className=pass?'ok':'bad';return li}));
+}
+select.onchange=()=>render();elem('reference').onclick=()=>render();elem('fault').onclick=()=>render(true);render();
+</script></html>
+
+
+
