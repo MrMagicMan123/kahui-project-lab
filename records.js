@@ -93,8 +93,9 @@ function bindRecords(id) {
   function select(index) {
     buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
     const [from,to,verb,detail] = rows[index];
-    document.getElementById('record-detail').innerHTML='<small>Selected connection</small><h3>'+esc(from.split('.')[0])+' → '+esc(to.split('.')[0])+'</h3><p>'+esc(detail)+'</p><code>'+esc(from)+'</code><span class="detail-link">'+esc(verb)+' ↓</span><code>'+esc(to)+'</code>';
+    document.getElementById('record-detail').innerHTML='<small>Selected connection</small><h3>'+esc(from.split('.')[0])+' <span aria-hidden="true" class="line-arrow next"></span> '+esc(to.split('.')[0])+'</h3><p>'+esc(detail)+'</p><code>'+esc(from)+'</code><span class="detail-link">'+esc(verb)+' <span aria-hidden="true" class="line-arrow down"></span></span><code>'+esc(to)+'</code>';
   }
   buttons.forEach((button,i)=>button.onclick=()=>select(i));
   select(tradingEntry[id] ?? 0);
 }
+
