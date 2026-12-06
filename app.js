@@ -19,7 +19,7 @@ let filter='All', projectQuery='';
 function gallery(){
 app.innerHTML=`<section class="landing">
   <h1>Applied AI systems<br>I've built.</h1>
-  <p>Explore my work in agent workflows, financial systems and customer-facing applications.</p>
+  <p>I build tools for marketing teams and traders. Here are a few you can try.</p>
   <div class="landing-actions"><button id="browse" type="button">Browse projects ↓</button><a href="#office">Try the agent office ↗</a></div>
   <div class="light-preview">
     <div class="preview-bar"><strong>◈ &nbsp; Project Lab</strong><span>Kahui Chu</span></div>
@@ -33,7 +33,7 @@ app.innerHTML=`<section class="landing">
     </div>
   </div>
 </section>
-<div class="catalog-heading"><h2>Project gallery</h2><p>Explore a working demo and trace its system design. All demo records are fictional.</p></div>`+'<div class="catalog-controls"><label class="project-search">Find a project<input type="search" id="project-query" placeholder="Search by project, skill or tool"></label><div class="filters" id="filters" role="group" aria-label="Project category"></div></div><p id="project-count" role="status"></p><div class="grid" id="cards"></div>';
+<div class="catalog-heading"><h2>Project gallery</h2><p>Pick a project to try it. Each demo uses made-up data and includes a map of how it works.</p></div>`+'<div class="catalog-controls"><label class="project-search">Find a project<input type="search" id="project-query" placeholder="Search by project, skill or tool"></label><div class="filters" id="filters" role="group" aria-label="Project category"></div></div><p id="project-count" role="status"></p><div class="grid" id="cards"></div>';
 bind('browse',()=>{document.querySelector('.catalog-heading').scrollIntoView();project-query.focus({preventScroll:true})});for(const f of ['All','AI & operations','Financial systems','Marketing & web']){const b=document.createElement('button');b.textContent=f;b.setAttribute('aria-pressed',filter===f);b.onclick=()=>{filter=f;updateCards()};$('filters').append(b)}
 function updateCards(){
 for(const button of $('filters').children)button.setAttribute('aria-pressed',button.textContent===filter);
